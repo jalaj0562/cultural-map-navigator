@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
+<title>Cultural Map Navigator — India Heritage Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Noto+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+/* ═══════ TOKENS ═══════ */
+:root{
+  --bg:#080d0a;--surf:#101810;--card:#141f15;--brd:#1e3020;
+  --acc:#00d97e;--acc2:#00f5a0;--gold:#f5a623;--gold2:#ffc94a;
+  --red:#ff4b6e;--blu:#4d9fff;--pur:#a855f7;--tea:#14d4bd;--org:#ff7a1a;
+  --tx:#dff5e8;--mu:#5a8a6a;--dim:#1a2e1c;--dim2:#243828;
+  --nav-h:58px;--cat-h:48px;--lp-w:270px;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;font-family:'Noto Sans',sans-serif;background:var(--bg);color:var(--tx)}
+button{cursor:pointer;font-family:inherit;border:none;outline:none;background:none}
+input,select{font-family:inherit;outline:none;border:none;background:none}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--brd);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:var(--dim2)}
+
+/* ═══════ MAP LAYER ═══════ */
+#map{position:absolute;inset:0;z-index:1}
+.leaflet-container{background:#060d08!important;font-family:'Noto Sans',sans-serif!important}
+
+/* dark tile */
+.leaflet-tile-pane{filter:brightness(.75) saturate(.6) hue-rotate(100deg)}
+
+/* popup */
+.leaflet-popup-content-wrapper{background:rgba(14,24,16,.97)!important;border:1px solid var(--brd)!important;border-radius:12px!important;box-shadow:0 8px 32px rgba(0,0,0,.6)!important;color:var(--tx)!important;padding:0!important}
+.leaflet-popup-tip-container{display:none}
+.leaflet-popup-content{margin:0!important;padding:0!important;min-width:220px}
+.leaflet-popup-close-button{color:var(--mu)!important;font-size:20px!important;right:10px!important;top:8px!important}
+
+/* ═══════ NAVBAR ═══════ */
+.nav{position:absolute;top:0;left:0;right:0;height:var(--nav-h);z-index:500;
+  background:rgba(8,13,10,.97);border-bottom:1px solid var(--brd);
+  backdrop-filter:blur(16px);display:flex;align-items:center;gap:10px;padding:0 14px}
+.nav-logo{display:flex;align-items:center;gap:9px;flex-shrink:0;text-decoration:none}
+.nav-icon{width:34px;height:34px;background:linear-gradient(135deg,var(--acc),var(--acc2));
+  border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px;
+  box-shadow:0 0 16px rgba(0,217,126,.3);animation:glow 3s ease-in-out infinite}
+@keyframes glow{0%,100%{box-shadow:0 0 14px rgba(0,217,126,.3)}50%{box-shadow:0 0 26px rgba(0,217,126,.6)}}
+.nav-title{font-family:'Rajdhani',sans-serif;font-size:17px;font-weight:700;
+  background:linear-gradient(90deg,var(--acc),var(--acc2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  white-space:nowrap;letter-spacing:.5px}
+.nav-sep{width:1px;height:22px;background:var(--brd);flex-shrink:0}
+
+/* search */
+.search-box{flex:1;max-width:400px;position:relative}
+.search-inp{width:100%;background:var(--surf);border:1.5px solid var(--brd);
+  border-radius:10px;padding:8px 36px 8px 14px;font-size:13px;color:var(--tx);
+  transition:border-color .2s}
+.search-inp:focus{border-color:var(--acc)}
+.search-inp::placeholder{color:var(--mu)}
+.search-ico{position:absolute;right:11px;top:50%;transform:translateY(-50%);
+  color:var(--mu);font-size:14px;pointer-events:none}
+.search-drop{position:absolute;top:calc(100% + 6px);left:0;right:0;
+  background:rgba(14,24,16,.98);border:1px solid var(--brd);border-radius:10px;
+  z-index:600;display:none;max-height:300px;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.6)}
+.search-drop.show{display:block}
+.sd-item{padding:9px 14px;cursor:pointer;display:flex;align-items:center;gap:9px;
+  border-bottom:1px solid var(--brd);transition:background .15s}
+.sd-item:last-child{border-bottom:none}
+.sd-item:hover{background:var(--dim)}
+.sd-icon{font-size:16px;flex-shrink:0;width:20px;text-align:center}
+.sd-name{font-size:12.5px;font-weight:500;color:var(--tx)}
+.sd-loc{font-size:10px;color:var(--mu);margin-top:1px}
+.sd-vis{font-size:9.5px;color:var(--acc);margin-top:1px;font-weight:600}
+
+/* nav action buttons */
+.nav-actions{display:flex;gap:6px;margin-left:auto;flex-shrink:0}
+.nab{padding:7px 13px;background:var(--surf);border:1.5px solid var(--brd);
+  border-radius:8px;font-size:11.5px;font-weight:600;color:var(--mu);
+  display:flex;align-items:center;gap:5px;transition:all .2s;white-space:nowrap}
+.nab:hover,.nab.on{border-color:var(--acc);color:var(--acc2);background:rgba(0,217,126,.08)}
+.nab .dot{width:7px;height:7px;border-radius:50%;background:var(--acc);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+.nab.on .dot{background:var(--gold)}
+.nab-hb{display:none;flex-direction:column;gap:4px;padding:7px;border:1.5px solid var(--brd);
+  background:var(--surf);border-radius:8px;color:var(--mu)}
+.nab-hb span{width:18px;height:2px;background:currentColor;border-radius:2px;display:block}
+@media(max-width:640px){.nav-title{display:none}.nav-actions{display:none!important}.nab-hb{display:flex}}
+
+/* ═══════ CATEGORY BAR ═══════ */
+.cat-bar{position:absolute;top:var(--nav-h);left:var(--lp-w);right:0;height:var(--cat-h);
+  z-index:400;display:flex;gap:6px;align-items:center;
+  padding:0 14px;overflow-x:auto;background:rgba(8,13,10,.88);
+  border-bottom:1px solid var(--brd);backdrop-filter:blur(10px);scrollbar-width:none}
+.cat-bar::-webkit-scrollbar{display:none}
+.chip{padding:6px 14px;background:rgba(16,24,16,.9);border:1.5px solid var(--brd);
+  border-radius:100px;font-size:11px;font-weight:600;color:var(--mu);white-space:nowrap;
+  cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:5px;flex-shrink:0}
+.chip:hover,.chip.on{border-color:var(--acc);color:var(--acc2);background:rgba(0,217,126,.1)}
+.chip-cnt{background:var(--dim2);padding:1px 6px;border-radius:100px;font-size:9px;color:var(--mu)}
+.chip.on .chip-cnt{background:rgba(0,217,126,.2);color:var(--acc2)}
+@media(max-width:768px){.cat-bar{left:0}}
+
+/* ═══════ LEFT PANEL ═══════ */
+.lp{position:absolute;left:0;top:var(--nav-h);bottom:0;width:var(--lp-w);
+  z-index:300;background:rgba(8,13,10,.97);border-right:1px solid var(--brd);
+  display:flex;flex-direction:column;overflow:hidden;backdrop-filter:blur(12px)}
+.lp-tabs{display:flex;border-bottom:1px solid var(--brd);flex-shrink:0}
+.lp-tab{flex:1;padding:10px 0;font-size:11px;font-weight:600;color:var(--mu);
+  text-align:center;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;letter-spacing:.5px}
+.lp-tab.on{color:var(--acc2);border-bottom-color:var(--acc)}
+.lp-body{flex:1;overflow-y:auto;overflow-x:hidden}
+.lp-sec{padding:12px}
+.lp-ttl{font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:700;
+  color:var(--acc);text-transform:uppercase;letter-spacing:1.5px;
+  margin-bottom:10px;display:flex;align-items:center;gap:6px}
+
+/* stat cards */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:14px}
+.stat-c{background:var(--surf);border:1px solid var(--brd);border-radius:9px;padding:10px;text-align:center}
+.stat-v{font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;color:var(--acc2);line-height:1}
+.stat-l{font-size:9px;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;margin-top:3px}
+
+/* circle list */
+.circle-list{display:flex;flex-direction:column;gap:4px}
+.ci-item{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;
+  cursor:pointer;border:1.5px solid transparent;transition:all .15s}
+.ci-item:hover{background:var(--dim)}
+.ci-item.on{border-color:var(--acc);background:rgba(0,217,126,.07)}
+.ci-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.ci-name{font-size:12px;font-weight:500;color:var(--tx);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci-cnt{font-size:9.5px;color:var(--mu);background:var(--dim2);padding:1px 6px;border-radius:100px;flex-shrink:0}
+.ci-vis{font-size:9px;color:var(--acc);flex-shrink:0}
+
+/* top list */
+.top-item{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;
+  cursor:pointer;transition:background .15s}
+.top-item:hover{background:var(--dim)}
+.top-rank{font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:700;
+  color:var(--mu);width:20px;text-align:center;flex-shrink:0}
+.top-rank.r1{color:var(--gold2)}.top-rank.r2{color:#c0c0c0}.top-rank.r3{color:#cd7f32}
+.top-icon{font-size:14px;flex-shrink:0}
+.top-info{flex:1;min-width:0}
+.top-name{font-size:11.5px;font-weight:500;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-vis{font-size:9.5px;color:var(--acc);margin-top:1px}
+.top-bar{height:2px;background:var(--brd);border-radius:2px;margin-top:4px;overflow:hidden}
+.top-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+
+/* covid comparison */
+.covid-row{display:flex;flex-direction:column;gap:6px}
+.cv-item{background:var(--surf);border:1px solid var(--brd);border-radius:8px;padding:9px}
+.cv-name{font-size:11px;font-weight:500;color:var(--tx);margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cv-bars{display:flex;flex-direction:column;gap:3px}
+.cv-bar-row{display:flex;align-items:center;gap:6px}
+.cv-lbl{font-size:8.5px;color:var(--mu);width:24px;flex-shrink:0}
+.cv-track{flex:1;height:4px;background:var(--brd);border-radius:4px;overflow:hidden}
+.cv-fill{height:100%;border-radius:4px}
+.cv-val{font-size:8.5px;color:var(--mu);width:36px;text-align:right;flex-shrink:0}
+@media(max-width:768px){.lp{display:none}}
+
+/* ═══════ RIGHT PANEL — DETAIL ═══════ */
+.rp{position:absolute;right:0;top:calc(var(--nav-h) + var(--cat-h));bottom:0;
+  width:310px;z-index:300;transform:translateX(320px);transition:transform .3s cubic-bezier(.4,0,.2,1);
+  background:rgba(8,13,10,.97);border-left:1px solid var(--brd);
+  display:flex;flex-direction:column;overflow:hidden;backdrop-filter:blur(14px)}
+.rp.open{transform:translateX(0)}
+.rp-head{padding:14px 16px;border-bottom:1px solid var(--brd);flex-shrink:0;position:relative}
+.rp-close{position:absolute;top:12px;right:12px;width:28px;height:28px;
+  border-radius:50%;background:var(--dim2);color:var(--mu);font-size:15px;
+  display:flex;align-items:center;justify-content:center;transition:all .2s}
+.rp-close:hover{background:var(--brd);color:var(--tx)}
+.rp-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;
+  border-radius:100px;font-size:9px;font-weight:700;letter-spacing:.8px;margin-bottom:7px}
+.rp-name{font-family:'Rajdhani',sans-serif;font-size:19px;font-weight:700;
+  color:var(--tx);line-height:1.2;margin-bottom:4px;padding-right:32px}
+.rp-meta{font-size:10.5px;color:var(--mu);display:flex;flex-wrap:wrap;gap:8px}
+.rp-meta span{display:flex;align-items:center;gap:3px}
+.rp-body{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:13px}
+
+/* popularity */
+.pop-label{font-size:9px;color:var(--mu);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;display:flex;justify-content:space-between}
+.pop-track{height:6px;background:var(--dim2);border-radius:6px;overflow:hidden}
+.pop-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .9s ease}
+
+/* metrics */
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.met-c{background:var(--surf);border:1px solid var(--brd);border-radius:9px;padding:10px;text-align:center}
+.met-v{font-family:'Rajdhani',sans-serif;font-size:17px;font-weight:700;line-height:1}
+.met-l{font-size:8.5px;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;margin-top:3px}
+.met-t{font-size:9.5px;font-weight:600;margin-top:3px}
+
+/* section title */
+.rp-stl{font-size:9px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:6px}
+
+/* desc */
+.rp-desc{font-size:12px;color:var(--mu);line-height:1.75}
+
+/* tags */
+.tags{display:flex;flex-wrap:wrap;gap:5px}
+.rtag{padding:3px 8px;border-radius:100px;font-size:9.5px;font-weight:500;
+  background:rgba(0,217,126,.1);border:1px solid rgba(0,217,126,.2);color:var(--acc2)}
+.rtag.gold{background:rgba(245,166,35,.1);border-color:rgba(245,166,35,.25);color:var(--gold2)}
+
+/* info pills */
+.info-pills{display:flex;flex-wrap:wrap;gap:5px}
+.ipill{padding:3px 8px;border-radius:100px;font-size:9.5px;font-weight:500;
+  background:var(--surf);border:1px solid var(--brd);color:var(--mu)}
+
+/* nearby */
+.nearby-list{display:flex;flex-direction:column;gap:5px}
+.nb-item{display:flex;align-items:center;gap:8px;padding:8px 10px;
+  background:var(--surf);border:1.5px solid var(--brd);border-radius:9px;
+  cursor:pointer;transition:all .2s}
+.nb-item:hover{border-color:var(--acc);background:rgba(0,217,126,.05)}
+.nb-ico{font-size:14px;flex-shrink:0}
+.nb-name{font-size:11px;font-weight:500;color:var(--tx);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nb-dist{font-size:9.5px;color:var(--mu);flex-shrink:0}
+
+/* action buttons */
+.rp-btns{display:flex;gap:7px;flex-wrap:wrap;padding-top:2px}
+.rpb{flex:1;padding:9px;border-radius:9px;font-size:11px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;gap:5px;transition:all .2s;min-width:85px}
+.rpb-pri{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#001a0e}
+.rpb-pri:hover{transform:translateY(-1px);box-shadow:0 4px 18px rgba(0,217,126,.35)}
+.rpb-sec{background:var(--surf);border:1.5px solid var(--brd);color:var(--mu)}
+.rpb-sec:hover{border-color:var(--acc);color:var(--acc)}
+
+@media(max-width:768px){.rp{width:100%;top:auto;bottom:0;right:0;
+  height:70vh;transform:translateY(100%);border-left:none;border-top:1px solid var(--brd)}
+  .rp.open{transform:translateY(0)}}
+
+/* ═══════ ROUTE INFO BAR ═══════ */
+.route-bar{position:absolute;top:calc(var(--nav-h) + var(--cat-h) + 10px);
+  left:50%;transform:translateX(-50%);z-index:400;
+  background:rgba(8,13,10,.97);border:1.5px solid var(--acc);border-radius:12px;
+  padding:10px 18px;display:none;align-items:center;gap:14px;
+  backdrop-filter:blur(14px);box-shadow:0 4px 24px rgba(0,0,0,.5)}
+.route-bar.show{display:flex}
+.rb-seg{text-align:center}
+.rb-val{font-family:'Rajdhani',sans-serif;font-size:19px;font-weight:700;color:var(--acc2)}
+.rb-lbl{font-size:8.5px;color:var(--mu);text-transform:uppercase;letter-spacing:.5px}
+.rb-div{width:1px;height:28px;background:var(--brd)}
+.rb-close{color:var(--mu);font-size:16px;margin-left:4px;transition:color .2s}
+.rb-close:hover{color:var(--tx)}
+
+/* ═══════ MAP CONTROLS ═══════ */
+.map-controls{position:absolute;right:14px;bottom:60px;z-index:400;display:flex;flex-direction:column;gap:6px}
+.mc-group{background:rgba(8,13,10,.97);border:1px solid var(--brd);border-radius:10px;overflow:hidden;backdrop-filter:blur(12px)}
+.mc-btn{width:36px;height:36px;display:flex;align-items:center;justify-content:center;
+  color:var(--mu);font-size:17px;transition:all .2s}
+.mc-btn:hover{background:var(--dim);color:var(--acc)}
+.mc-divider{height:1px;background:var(--brd)}
+.compass{width:40px;height:40px;background:rgba(8,13,10,.97);border:1px solid var(--brd);
+  border-radius:50%;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:border-color .2s;backdrop-filter:blur(12px)}
+.compass:hover{border-color:var(--acc)}
+@media(max-width:768px){.map-controls{display:none}}
+
+/* ═══════ BOTTOM BAR ═══════ */
+.bottom-bar{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);
+  z-index:400;display:flex;gap:7px;pointer-events:all;flex-wrap:wrap;justify-content:center}
+.bb-btn{padding:9px 16px;background:rgba(8,13,10,.97);border:1.5px solid var(--brd);
+  border-radius:100px;font-size:11.5px;font-weight:600;color:var(--mu);
+  display:flex;align-items:center;gap:6px;backdrop-filter:blur(12px);transition:all .2s}
+.bb-btn:hover,.bb-btn.on{border-color:var(--acc);color:var(--acc2);background:rgba(0,217,126,.1)}
+.bb-dot{width:7px;height:7px;border-radius:50%;background:var(--acc);animation:pulse 1.5s infinite}
+@media(max-width:640px){.bottom-bar{left:12px;right:12px;transform:none}}
+
+/* ═══════ SCALE ═══════ */
+.scale-bar{position:absolute;left:calc(var(--lp-w) + 10px);bottom:20px;z-index:400;
+  background:rgba(8,13,10,.88);border:1px solid var(--brd);border-radius:6px;
+  padding:4px 10px;font-size:10px;color:var(--mu);backdrop-filter:blur(8px)}
+@media(max-width:768px){.scale-bar{left:10px}}
+
+/* ═══════ TOAST ═══════ */
+.toast{position:absolute;top:calc(var(--nav-h) + var(--cat-h) + 10px);
+  left:50%;transform:translateX(-50%) translateY(-6px);
+  z-index:700;background:rgba(8,13,10,.98);border:1px solid var(--acc);
+  border-radius:10px;padding:10px 18px;font-size:12px;font-weight:500;
+  color:var(--acc2);opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap;
+  box-shadow:0 6px 24px rgba(0,0,0,.5)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.err{border-color:var(--red);color:var(--red)}
+.toast.gold{border-color:var(--gold);color:var(--gold2)}
+
+/* ═══════ LOADER ═══════ */
+#loader{position:fixed;inset:0;background:var(--bg);z-index:9000;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  transition:opacity .6s,visibility .6s}
+#loader.out{opacity:0;visibility:hidden;pointer-events:none}
+.ld-icon{font-size:56px;animation:bounce .8s ease-in-out infinite alternate}
+@keyframes bounce{from{transform:translateY(0)}to{transform:translateY(-10px)}}
+.ld-brand{font-family:'Rajdhani',sans-serif;font-size:24px;font-weight:700;
+  background:linear-gradient(90deg,var(--acc),var(--acc2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  letter-spacing:2px}
+.ld-sub{font-size:12px;color:var(--mu);letter-spacing:1px}
+.ld-bar{width:min(220px,60vw);height:2.5px;background:var(--brd);border-radius:2px;overflow:hidden}
+.ld-fill{height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));animation:ldf 2s ease forwards}
+@keyframes ldf{from{width:0}to{width:100%}}
+
+/* ═══════ MARKERS ═══════ */
+.cm{background:transparent!important;border:none!important}
+.pw{display:flex;flex-direction:column;align-items:center;cursor:pointer;position:relative}
+.pb{width:32px;height:32px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);
+  display:flex;align-items:center;justify-content:center;border:2px solid rgba(255,255,255,.2);
+  box-shadow:0 4px 14px rgba(0,0,0,.5);transition:transform .2s}
+.pb-in{transform:rotate(45deg);font-size:14px;line-height:1}
+.ps{width:8px;height:4px;border-radius:50%;background:rgba(0,0,0,.4);margin-top:2px}
+.pw:hover .pb{transform:rotate(-45deg) scale(1.2)}
+.pl{position:absolute;top:-20px;left:50%;transform:translateX(-50%);
+  background:rgba(8,13,10,.95);border:1px solid var(--brd);
+  border-radius:4px;padding:2px 6px;font-size:8.5px;color:var(--tx);
+  white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s}
+.pw:hover .pl{opacity:1}
+.cu-marker{background:linear-gradient(135deg,var(--acc),var(--acc2));
+  color:#001a0e;font-family:'Rajdhani',sans-serif;font-weight:700;font-size:12px;
+  width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  border:2px solid rgba(255,255,255,.3);box-shadow:0 4px 14px rgba(0,0,0,.4)}
+
+/* popup inner */
+.pop{padding:12px 14px}
+.pop-name{font-family:'Rajdhani',sans-serif;font-size:14.5px;font-weight:700;color:var(--tx);margin-bottom:2px}
+.pop-loc{font-size:10px;color:var(--mu);margin-bottom:8px}
+.pop-stats{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px}
+.ps-c{background:var(--surf);border-radius:6px;padding:6px;text-align:center}
+.ps-v{font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:700}
+.ps-l{font-size:7.5px;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;margin-top:1px}
+.pop-tags{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.pop-tag{padding:2px 7px;border-radius:100px;font-size:8.5px;font-weight:500;
+  background:rgba(0,217,126,.1);border:1px solid rgba(0,217,126,.2);color:var(--acc2)}
+.pop-btn{width:100%;padding:7px;background:linear-gradient(135deg,var(--acc),var(--acc2));
+  color:#001a0e;border-radius:7px;font-size:11px;font-weight:700;transition:all .2s}
+.pop-btn:hover{transform:translateY(-1px)}
+
+/* mobile panel handle */
+.mob-handle{display:none;width:36px;height:4px;background:var(--brd);border-radius:2px;margin:0 auto 12px}
+@media(max-width:768px){.mob-handle{display:block}}
+</style>
+</head>
+<body>
+
+<!-- LOADER -->
+<div id="loader">
+  <div class="ld-icon">🗺️</div>
+  <div class="ld-brand">CULTURAL MAP NAVIGATOR</div>
+  <div class="ld-bar"><div class="ld-fill"></div></div>
+  <div class="ld-sub">Loading 50+ Heritage Sites · Ministry of Tourism Data</div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- MAP -->
+<div id="map"></div>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-logo">
+    <div class="nav-icon">🛕</div>
+    <div class="nav-title">Cultural Map Navigator</div>
+  </div>
+  <div class="nav-sep"></div>
+  <div class="search-box">
+    <input class="search-inp" id="searchInp" type="text" placeholder="Search monuments, states, dynasties…" autocomplete="off">
+    <span class="search-ico">🔍</span>
+    <div class="search-drop" id="searchDrop"></div>
+  </div>
+  <div class="nav-actions" id="navActions">
+    <button class="nab on" id="btnExplore" onclick="setMode('explore')"><div class="dot"></div>Explore</button>
+    <button class="nab" id="btnRoute" onclick="setMode('route')">🚗 Route</button>
+    <button class="nab" id="btnHeat" onclick="toggleHeat()">🔥 Heatmap</button>
+    <button class="nab" id="btnUNESCO" onclick="toggleUNESCO()">⭐ UNESCO</button>
+  </div>
+  <button class="nab-hb" onclick="toggleMobMenu()"><span></span><span></span><span></span></button>
+</nav>
+
+<!-- CATEGORY BAR -->
+<div class="cat-bar" id="catBar">
+  <button class="chip on" onclick="filterCat('all',this)">🗺️ All <span class="chip-cnt" id="cnt-all">0</span></button>
+  <button class="chip" onclick="filterCat('fort',this)">🏰 Forts <span class="chip-cnt" id="cnt-fort">0</span></button>
+  <button class="chip" onclick="filterCat('temple',this)">🛕 Temples <span class="chip-cnt" id="cnt-temple">0</span></button>
+  <button class="chip" onclick="filterCat('cave',this)">🪨 Caves <span class="chip-cnt" id="cnt-cave">0</span></button>
+  <button class="chip" onclick="filterCat('tomb',this)">🕌 Tombs <span class="chip-cnt" id="cnt-tomb">0</span></button>
+  <button class="chip" onclick="filterCat('palace',this)">🏛️ Palaces <span class="chip-cnt" id="cnt-palace">0</span></button>
+  <button class="chip" onclick="filterCat('steps',this)">🌊 Stepwells <span class="chip-cnt" id="cnt-steps">0</span></button>
+</div>
+
+<!-- LEFT PANEL -->
+<div class="lp" id="lp">
+  <div class="lp-tabs">
+    <div class="lp-tab on" onclick="lpTab('overview',this)">OVERVIEW</div>
+    <div class="lp-tab" onclick="lpTab('circles',this)">CIRCLES</div>
+    <div class="lp-tab" onclick="lpTab('top',this)">TOP SITES</div>
+    <div class="lp-tab" onclick="lpTab('covid',this)">COVID</div>
+  </div>
+  <div class="lp-body">
+    <!-- OVERVIEW TAB -->
+    <div id="tab-overview" class="lp-sec">
+      <div class="lp-ttl">📊 Tourism Stats 2019-20</div>
+      <div class="stat-grid">
+        <div class="stat-c"><div class="stat-v" id="st-sites">—</div><div class="stat-l">Sites</div></div>
+        <div class="stat-c"><div class="stat-v" id="st-unesco">—</div><div class="stat-l">UNESCO</div></div>
+        <div class="stat-c"><div class="stat-v" id="st-dom">—</div><div class="stat-l">Domestic Visitors</div></div>
+        <div class="stat-c"><div class="stat-v" id="st-for">—</div><div class="stat-l">Foreign Visitors</div></div>
+        <div class="stat-c"><div class="stat-v" id="st-circles">—</div><div class="stat-l">ASI Circles</div></div>
+        <div class="stat-c"><div class="stat-v" id="st-states">—</div><div class="stat-l">States</div></div>
+      </div>
+      <div class="lp-ttl" style="margin-top:4px">📂 Category Breakdown</div>
+      <div id="catBreakdown" class="circle-list"></div>
+    </div>
+    <!-- CIRCLES TAB -->
+    <div id="tab-circles" class="lp-sec" style="display:none">
+      <div class="lp-ttl">🏛️ ASI Circles</div>
+      <div class="circle-list" id="circleList"></div>
+    </div>
+    <!-- TOP TAB -->
+    <div id="tab-top" class="lp-sec" style="display:none">
+      <div class="lp-ttl">🏆 Top by Domestic Visitors</div>
+      <div id="topList" style="display:flex;flex-direction:column;gap:5px"></div>
+    </div>
+    <!-- COVID TAB -->
+    <div id="tab-covid" class="lp-sec" style="display:none">
+      <div class="lp-ttl">📉 COVID Impact (2019→2021)</div>
+      <div style="font-size:10px;color:var(--mu);margin-bottom:10px;line-height:1.5">Most monuments saw 70–99% drop in foreign visitors due to international travel restrictions.</div>
+      <div class="covid-row" id="covidList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ROUTE BAR -->
+<div class="route-bar" id="routeBar">
+  <div class="rb-seg"><div class="rb-val" id="rbDist">—</div><div class="rb-lbl">Distance</div></div>
+  <div class="rb-div"></div>
+  <div class="rb-seg"><div class="rb-val" id="rbTime">—</div><div class="rb-lbl">Drive Time</div></div>
+  <div class="rb-div"></div>
+  <div class="rb-seg"><div class="rb-val" id="rbStops">2</div><div class="rb-lbl">Stops</div></div>
+  <button class="rb-close" onclick="clearRoute()">✕</button>
+</div>
+
+<!-- RIGHT DETAIL PANEL -->
+<div class="rp" id="rp">
+  <div class="mob-handle"></div>
+  <div class="rp-head">
+    <button class="rp-close" onclick="closeRP()">✕</button>
+    <div class="rp-badge" id="rpBadge">🛕 Temple</div>
+    <div class="rp-name" id="rpName">Monument Name</div>
+    <div class="rp-meta" id="rpMeta"></div>
+  </div>
+  <div class="rp-body">
+    <div>
+      <div class="pop-label">
+        <span>Popularity Score</span>
+        <span id="rpPopPct" style="color:var(--acc2);font-weight:600">—</span>
+      </div>
+      <div class="pop-track"><div class="pop-fill" id="rpPop" style="width:0%"></div></div>
+    </div>
+    <div class="metrics" id="rpMetrics"></div>
+    <div><div class="rp-stl">About</div><div class="rp-desc" id="rpDesc">—</div></div>
+    <div><div class="rp-stl">Tags</div><div class="tags" id="rpTags"></div></div>
+    <div><div class="rp-stl">Practical Info</div><div class="info-pills" id="rpInfo"></div></div>
+    <div id="rpNearbyWrap"><div class="rp-stl">Nearby Sites</div><div class="nearby-list" id="rpNearby"></div></div>
+    <div class="rp-btns">
+      <button class="rpb rpb-pri" onclick="rpRoute()">🚗 Route Here</button>
+      <button class="rpb rpb-sec" onclick="rpShare()">📤 Share</button>
+      <button class="rpb rpb-sec" onclick="rpStreetView()">📸 View</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAP CONTROLS -->
+<div class="map-controls">
+  <div class="mc-group">
+    <button class="mc-btn" onclick="MAP.zoomIn()" title="Zoom In">+</button>
+    <div class="mc-divider"></div>
+    <button class="mc-btn" onclick="MAP.zoomOut()" title="Zoom Out">−</button>
+  </div>
+  <div class="compass" onclick="fitIndia()" title="Reset View">🧭</div>
+</div>
+
+<!-- BOTTOM BAR -->
+<div class="bottom-bar">
+  <button class="bb-btn" onclick="locateMe()"><div class="bb-dot"></div>My Location</button>
+  <button class="bb-btn" onclick="fitIndia()">🇮🇳 All India</button>
+  <button class="bb-btn" onclick="randomSite()">🎲 Random</button>
+  <button class="bb-btn" onclick="showNearMe()">📍 Near Me</button>
+</div>
+
+<!-- SCALE -->
+<div class="scale-bar" id="scaleBar">Scale —</div>
+
+<script>
+// ════════════════════════════════════════════════════
+//  MONUMENT DATA — Ministry of Tourism India 2021
+// ════════════════════════════════════════════════════
+const MONS = [
+  {id:"taj_mahal",name:"Taj Mahal",circle:"Agra",state:"Uttar Pradesh",lat:27.1751,lng:78.0421,cat:"tomb",icon:"🕌",color:"#4da6ff",unesco:true,dom19:4429710,for19:645415,dom21:1259892,for21:9034,era:"1632–1653 CE",dynasty:"Mughal",builtBy:"Shah Jahan",bestTime:"Oct–Mar",timings:"6am–6:30pm",entry:"₹50/₹1100",closed:"Fri",tags:["UNESCO","Seven Wonders","Mughal","Marble","World Heritage"],desc:"The jewel of Muslim art in India — an ivory-white marble mausoleum built by Shah Jahan for his beloved wife Mumtaz Mahal. One of the New Seven Wonders of the World and the finest example of Mughal architecture.",highlights:["Main Mausoleum","Charbagh Gardens","Four Minarets","Pietra Dura Inlay","Mosque & Jawab"]},
+  {id:"agra_fort",name:"Agra Fort",circle:"Agra",state:"Uttar Pradesh",lat:27.1795,lng:78.0211,cat:"fort",icon:"🏰",color:"#f5a623",unesco:true,dom19:1627154,for19:386522,dom21:371242,for21:2810,era:"1565 CE",dynasty:"Mughal",builtBy:"Emperor Akbar",bestTime:"Oct–Mar",timings:"6am–6pm",entry:"₹40/₹600",closed:"None",tags:["UNESCO","World Heritage","Mughal","Red Sandstone"],desc:"A UNESCO World Heritage Site — the main residence of Mughal emperors until 1638. Its massive walls enclose breathtaking palaces, audience halls and two mosques.",highlights:["Jahangir Palace","Khas Mahal","Musamman Burj","Diwan-i-Khas"]},
+  {id:"fatehpur_sikri",name:"Fatehpur Sikri",circle:"Agra",state:"Uttar Pradesh",lat:27.0946,lng:77.6608,cat:"palace",icon:"🏛️",color:"#ff7a1a",unesco:true,dom19:454376,for19:184751,dom21:107835,for21:574,era:"1571 CE",dynasty:"Mughal",builtBy:"Emperor Akbar",bestTime:"Oct–Mar",timings:"Sunrise–Sunset",entry:"₹40/₹610",closed:"None",tags:["UNESCO","World Heritage","Ghost City","Mughal"],desc:"Built by Akbar in 1571, this abandoned ghost city of red sandstone served as the Mughal capital for only 14 years. Its architecture masterfully blends Hindu, Islamic and Jain styles.",highlights:["Buland Darwaza","Jama Masjid","Panch Mahal","Diwan-i-Khas"]},
+  {id:"itmad_tomb",name:"Itmad-ud-Daulah Tomb",circle:"Agra",state:"Uttar Pradesh",lat:27.1940,lng:78.0332,cat:"tomb",icon:"🕌",color:"#4da6ff",unesco:false,dom19:132800,for19:82692,dom21:41016,for21:410,era:"1628 CE",dynasty:"Mughal",builtBy:"Nur Jahan",bestTime:"Oct–Mar",timings:"6am–6pm",entry:"₹30/₹310",closed:"None",tags:["Baby Taj","Marble Inlay","Mughal"],desc:"Called the 'Baby Taj', this was the first Mughal structure built entirely in marble with exquisite pietra dura (stone inlay) work. Built by Empress Nur Jahan for her father.",highlights:["Marble Lattice","Pietra Dura Inlay","Four Towers"]},
+  {id:"rani_jhansi_fort",name:"Rani Jhansi Fort",circle:"Jhansi",state:"Uttar Pradesh",lat:25.4534,lng:78.5741,cat:"fort",icon:"🏰",color:"#f5a623",unesco:false,dom19:361294,for19:705,dom21:174622,for21:107,era:"17th Century",dynasty:"Bundela Rajput",builtBy:"Raja Bir Singh Deo",bestTime:"Oct–Mar",timings:"8am–6pm",entry:"₹25/₹200",closed:"None",tags:["1857 Uprising","Rani Lakshmibai","Maratha"],desc:"Forever associated with Rani Lakshmibai who led troops here against British forces in 1857. The fort offers magnificent panoramic views over the city.",highlights:["Main Fort Walls","Shiva Temple","Kadak Bijli Cannon"]},
+  {id:"sarnath",name:"Excavated Remains Sarnath",circle:"Sarnath",state:"Uttar Pradesh",lat:25.3810,lng:83.0240,cat:"cave",icon:"🪨",color:"#a855f7",unesco:false,dom19:485309,for19:100590,dom21:170590,for21:384,era:"3rd Century BCE",dynasty:"Mauryan",builtBy:"Emperor Ashoka",bestTime:"Oct–Mar",timings:"Sunrise–Sunset",entry:"₹40/₹600",closed:"None",tags:["Buddhist","Ashoka","Deer Park","First Sermon"],desc:"Where Gautama Buddha first taught the Dharma after his enlightenment. Emperor Ashoka built several structures here. The Dhamek Stupa marks the exact spot of the Buddha's first sermon.",highlights:["Dhamek Stupa","Chaukhandi Stupa","Ashoka Pillar","Deer Park"]},
+  {id:"bekal_fort",name:"Bekal Fort",circle:"Thrissur",state:"Kerala",lat:12.3903,lng:75.0360,cat:"fort",icon:"🏰",color:"#f5a623",unesco:false,dom19:334846,for19:728,dom21:115333,for21:242,era:"17th Century",dynasty:"Kolathiri Rajas",builtBy:"Shivappa Nayaka",bestTime:"Oct–Mar",timings:"8am–6:30pm",entry:"₹25/₹300",closed:"None",tags:["Coastal","Arabian Sea","Largest Fort Kerala"],desc:"The largest fort in Kerala, jutting dramatically into the Arabian Sea. Its keyhole-shaped observation tower and sweeping ocean views make it one of the most scenic forts in India.",highlights:["Observation Tower","Sea Walls","Bekal Beach"]},
+  {id:"mattancherry",name:"Mattancherry Palace Museum",circle:"Thrissur",state:"Kerala",lat:9.9577,lng:76.2605,cat:"palace",icon:"🏛️",color:"#ff7a1a",unesco:false,dom19:300465,for19:79355,dom21:23026,for21:177,era:"1555 CE",dynasty:"Portuguese/Dutch",builtBy:"Portuguese",bestTime:"Nov–Feb",timings:"10am–5pm",entry:"Free",closed:"Fri",tags:["Dutch Palace","Kerala Murals","Kochi","Portuguese"],desc:"Known as the Dutch Palace, it contains some of the finest examples of Kerala mural paintings depicting scenes from the Ramayana and Mahabharata. Built by the Portuguese, later renovated by the Dutch.",highlights:["Kerala Murals","Coronation Hall","Ladies Bedchamber"]},
+  {id:"mamallapuram",name:"Mamallapuram Monuments",circle:"Chennai",state:"Tamil Nadu",lat:12.6269,lng:80.1927,cat:"temple",icon:"🛕",color:"#00d97e",unesco:true,dom19:1260358,for19:53422,dom21:808145,for21:29145,era:"7th–8th CE",dynasty:"Pallava",builtBy:"Narasimhavarman I",bestTime:"Oct–Feb",timings:"6am–6pm",entry:"₹40/₹600",closed:"None",tags:["UNESCO","World Heritage","Pallava","Shore Temple","Rock-cut"],desc:"A UNESCO World Heritage Site. Built by Pallava kings on the Bay of Bengal — featuring the magnificent Shore Temple, Five Rathas carved from single boulders, and the world's largest bas-relief: Arjuna's Penance.",highlights:["Shore Temple","Five Rathas","Arjuna's Penance","Varaha Cave"]},
+  {id:"sanchi",name:"Buddhist Monuments Sanchi",circle:"Bhopal",state:"Madhya Pradesh",lat:23.4793,lng:77.7385,cat:"cave",icon:"🪨",color:"#a855f7",unesco:true,dom19:250706,for19:3986,dom21:58979,for21:41,era:"3rd Century BCE",dynasty:"Mauryan",builtBy:"Emperor Ashoka",bestTime:"Oct–Mar",timings:"6am–6pm",entry:"₹40/₹600",closed:"None",tags:["UNESCO","World Heritage","Buddhist","Great Stupa","Ashoka"],desc:"Contains the Great Stupa — the oldest stone structure in India built by Emperor Ashoka in the 3rd century BCE. The four elaborately carved gateways (toranas) are masterpieces of early Indian art.",highlights:["Great Stupa","Four Toranas","Stupa 2","Archaeological Museum"]},
+  {id:"gwalior_fort",name:"Gwalior Fort",circle:"Bhopal",state:"Madhya Pradesh",lat:26.2345,lng:78.1672,cat:"fort",icon:"🏰",color:"#f5a623",unesco:false,dom19:255734,for19:7744,dom21:101464,for21:130,era:"8th Century CE",dynasty:"Tomara Rajput",builtBy:"Raja Man Singh Tomar",bestTime:"Oct–Mar",timings:"6am–5:30pm",entry:"₹75/₹250",closed:"None",tags:["Man Singh Palace","Rock Fort","Rajput"],desc:"Called 'the pearl amongst fortresses in India' by Babur, Gwalior Fort stands 100m above the plain. The Man Singh Palace with its turquoise-tiled towers is a breathtaking example of Rajput architecture.",highlights:["Man Singh Palace","Sas Bahu Temples","Gujari Mahal Museum"]},
+  {id:"mandu_palace",name:"Royal Palace Mandu",circle:"Bhopal",state:"Madhya Pradesh",lat:22.3561,lng:75.3923,cat:"palace",icon:"🏛️",color:"#ff7a1a",unesco:false,dom19:408302,for19:2427,dom21:181868,for21:128,era:"15th Century",dynasty:"Malwa Sultanate",builtBy:"Hoshang Shah",bestTime:"Jul–Mar",timings:"Sunrise–Sunset",entry:"₹40/₹600",closed:"None",tags:["Afghan Architecture","Monsoon","Rupmati"],desc:"Mandu, the city of joy — home to the legendary love story of Baz Bahadur and singer Rupmati. Perched on a plateau with sweeping views of the Narmada valley, its Afghan architecture is unique in India.",highlights:["Jahaz Mahal","Hindola Mahal","Rupmati Pavilion","Baz Bahadur Palace"]},
+  {id:"khajuraho",name:"Western Temples Khajuraho",circle:"Jabalpur",state:"Madhya Pradesh",lat:24.8318,lng:79.9199,cat:"temple",icon:"🛕",color:"#00d97e",unesco:true,dom19:244995,for19:41741,dom21:128515,for21:275,era:"950–1050 CE",dynasty:"Chandela Rajput",builtBy:"Chandela Kings",bestTime:"Oct–Mar",timings:"6am–6pm",entry:"₹40/₹600",closed:"None",tags:["UNESCO","World Heritage","Chandela","Nagara Style"],desc:"Built between 950–1050 CE, these temples are famous for Nagara-style shikharas and extraordinary sculptures. The erotic works represent only ~10% of total artwork — the rest depicts celestial beings and the divine.",highlights:["Kandariya Mahadeva","Lakshmana Temple","Devi Jagadamba","Eastern Group"]},
+  {id:"pattadakal",name:"Monuments Pattadakal",circle:"Dharwad",state:"Karnataka",lat:15.9488,lng:75.8177,cat:"temple",icon:"🛕",color:"#00d97e",unesco:true,dom19:262144,for19:4310,dom21:123110,for21:61,era:"7th–8th CE",dynasty:"Chalukya",builtBy:"Chalukya Kings",bestTime:"Oct–Mar",timings:"6am–6pm",entry:"₹40/₹600",closed:"None",tags:["UNESCO","World Heritage","Chalukyan","North+South Fusion"],desc:"A UNESCO World Heritage Site representing the finest Chalukyan architecture — 10 temples built in the 7th–8th centuries that represent the earliest and most harmonious blending of North and South Indian temple styles.",highlights:["Virupaksha Temple","Sangameshwara","Mallikarjuna Temple"]},
+  {id:"gol_gumbaz",name:"Gol Gumbaz Vijayapura",circle:"Dharwad",state:"Karnataka",lat:16.8285,lng:75.7254,cat:"tomb",icon:"🕌",color:"#4da6ff",unesco:false,dom19:813943,for19:1683,dom21:283256,for21:75,era:"1656 CE",dynasty:"Adil Shahi",builtBy:"Mohammed Adil Shah",bestTime:"Oct–Mar",timings:"6am–6pm",entry:"₹30/₹300",closed:"Fri",tags:["Second Largest Dome","Whispering Gallery","Bijapur"],desc:"Contains the world's second-largest pre-modern dome (after St. Peter's Basilica). Its famous Whispering Gallery amplifies even the faintest sound across the entire 37-metre diameter dome.",highlights:["Main Dome","Whispering Gallery","Four Towers","Naqqar Khana"]},
+  {id:"badami_caves",name:"Jaina & Vaishnava Caves Badami",circle:"Dharwad",state:"Karnataka",lat:15.9180,lng:75.6791,cat:"cave",icon:"🪨",color:"#a855f7",unesco:false,dom19:372051,for19:6758,dom21:172259,for21:167,era:"6th Century CE",dynasty:"Chalukya",builtBy:"Mangalesa",bestTime:"Oct–Mar",timings:"6am–6pm",entry:"₹40/₹600",closed:"None",tags:["Rock-cut","Chalukyan","Cave Temple"],desc:"Four magnificent rock-cut cave temples carved from sandstone cliffs by the Chalukyas in the 6th century CE, representing the earliest Chalukyan art. Cave 3 with its elaborate Vishnu carvings is exceptional.",highlights:["Cave 1 Shiva","Cave 2 Vishnu","Cave 3 Vaishnava","Cave 4 Jain"]},
+  {id:"hampi",name:"Group of Monuments Hampi",circle:"Hampi",state:"Karnataka",lat:15.3350,lng:76.4600,cat:"temple",icon:"🏛️",color:"#00d97e",unesco:true,dom19:587238,for19:27006,dom21:273456,for21:627,era:"14th–16th CE",dynasty:"Vijayanagara",builtBy:"Vijayanagara Kings",bestTime:"Oct–Feb",timings:"6am–6pm",entry:"₹40/₹600",closed:"None",tags:["UNESCO","World Heritage","Vijayanagara","Boulder Landscape"],desc:"The former Vijayanagara Empire capital — at its peak the second-largest city in the world after Beijing. Among surreal boulder landscapes stand 1,600 surviving monuments of a civilisation that surpassed Rome in wealth.",highlights:["Virupaksha Temple","Vittala Temple","Stone Chariot","Elephant Stables","Lotus Mahal"]},
+  {id:"tipu_palace",name:"Palace of Tipu Sultan",circle:"Banglore",state:"Karnataka",lat:12.9616,lng:77.5734,cat:"palace",icon:"🏛️",color:"#ff7a1a",unesco:false,dom19:256964,for19:10719,dom21:38706,for21:270,era:"1791 CE",dynasty:"Mysore Sultanate",builtBy:"Tipu Sultan",bestTime:"Oct–Mar",timings:"10am–5pm",entry:"₹15/₹200",closed:"Fri",tags:["Tipu Sultan","Mysore","Teak Wood"],desc:"The summer palace of Tipu Sultan, the Tiger of Mysore, built entirely of teak wood with ornate arched corridors. Tipu was one of India's first rulers to use rockets as weapons of war against the British.",highlights:["Teak Pillars","Ornate Arches","Tiger Throne Room","Museum"]},
+  {id:"dariya_daulath",name:"Dariya Daulath Bagh",circle:"Banglore",state:"Karnataka",lat:12.4163,lng:76.5862,cat:"palace",icon:"🏛️",color:"#ff7a1a",unesco:false,dom19:646560,for19:14016,dom21:89006,for21:306,era:"1784 CE",dynasty:"Mysore Sultanate",builtBy:"Hyder Ali",bestTime:"Oct–Mar",timings:"10am–5pm",entry:"₹15/₹200",closed:"Fri",tags:["Battle Murals","Hyder Ali","Srirangapatna"],desc:"Hyder Ali and Tipu Sultan's summer palace at Srirangapatna. Famous for extraordinary murals depicting the Battle of Polilur (1780) covering entire walls — Tipu's finest military victory over the British East India Company.",highlights:["Battle of Polilur Murals","Teak Pillars","Reception Hall"]},
+  {id:"chitradurga",name:"Chitradurga Fort",circle:"Banglore",state:"Karnataka",lat:14.2290,lng:76.3984,cat:"fort",icon:"🏰",color:"#f5a623",unesco:false,dom19:338340,for19:1095,dom21:144862,for21:297,era:"10th–18th Century",dynasty:"Nayaka",builtBy:"Nayaka Chiefs",bestTime:"Oct–Mar",timings:"8am–6pm",entry:"₹25/₹200",closed:"None",tags:["Rock Fort","Seven Walls","Nayaka"],desc:"Known as the 'Stone Fortress' built over seven encircling walls between the 10th and 18th centuries. Set dramatically amid gigantic granite boulders with 19 gateways and dozens of temples inside.",highlights:["Seven Walls","19 Gateways","Obavvana Kindi","Hidimbeshwara Temple"]},
+  {id:"hazarduari",name:"Hazarduari Palace",circle:"Raiganj",state:"West Bengal",lat:24.1782,lng:88.2761,cat:"palace",icon:"🏛️",color:"#ff7a1a",unesco:false,dom19:674113,for19:1723,dom21:361546,for21:649,era:"1837 CE",dynasty:"Nawabs of Murshidabad",builtBy:"Duncan McLeod",bestTime:"Oct–Mar",timings:"10am–5pm",entry:"₹10/₹100",closed:"Fri",tags:["1000 Doors","Nawabi","Museum","Murshidabad"],desc:"Famous for having 1,000 doors — 900 real and 100 false. Built for the Nawab of Murshidabad in 1837 by British architect Duncan McLeod. Now a major museum of Nawabi artifacts, arms and royal portraits.",highlights:["1000 Doors","Portrait Gallery","Armoury","Throne Room"]},
+  {id:"cooch_bihar",name:"Cooch Behar Palace",circle:"Raiganj",state:"West Bengal",lat:26.3218,lng:89.4456,cat:"palace",icon:"🏛️",color:"#ff7a1a",unesco:false,dom19:465553,for19:52,dom21:126135,for21:161,era:"1887 CE",dynasty:"Koch Kingdom",builtBy:"Maharaja Nripendra Narayan",bestTime:"Oct–Mar",timings:"10am–5pm",entry:"₹10/₹50",closed:"Mon",tags:["Indo-Saracenic","Koch Kingdom","Neo-Classical"],desc:"Inspired by Buckingham Palace and Italian Renaissance, this Indo-Saracenic masterpiece was built in 1887. One of the finest palaces in Northeast India, now housing a museum of the royal Koch dynasty.",highlights:["Main Durbar Hall","Central Dome","Italianate Gardens","Museum"]},
+  {id:"bishnupur",name:"Bishnupur Temples",circle:"Kolkata",state:"West Bengal",lat:23.0780,lng:87.3151,cat:"temple",icon:"🛕",color:"#00d97e",unesco:false,dom19:154986,for19:505,dom21:117107,for21:237,era:"17th–18th CE",dynasty:"Malla Kings",builtBy:"Malla Kings",bestTime:"Oct–Mar",timings:"6am–6:30pm",entry:"₹25/₹300",closed:"None",tags:["Terracotta","Malla Kingdom","Bengal Art"],desc:"Extraordinary temples built by the Malla kings using locally fired terracotta bricks — a technique born of necessity (no stone available) that created one of India's most distinctive architectural traditions.",highlights:["Rasmancha","Jor Bangla Temple","Shyam Rai Temple","Madan Mohan Temple"]},
+  {id:"rani_ki_vav",name:"Rani Ki Vav Patan",circle:"Vadodara",state:"Gujarat",lat:23.8587,lng:72.1025,cat:"steps",icon:"🌊",color:"#14d4bd",unesco:true,dom19:337134,for19:3816,dom21:96900,for21:143,era:"11th Century CE",dynasty:"Solanki",builtBy:"Queen Udayamati",bestTime:"Oct–Mar",timings:"Sunrise–Sunset",entry:"₹40/₹600",closed:"None",tags:["UNESCO","World Heritage","Stepwell","500 Sculptures"],desc:"A UNESCO World Heritage Site — one of India's most spectacular stepwells built as a memorial to King Bhimdev I. Seven levels of stairs adorned with more than 500 principal sculptures of Vishnu, apsaras and geometric patterns.",highlights:["Seven Levels","500+ Sculptures","Vishnu Panels","Apsara Figures"]},
+  {id:"adalaj",name:"Adalaj Stepwell",circle:"Vadodara",state:"Gujarat",lat:23.1680,lng:72.5800,cat:"steps",icon:"🌊",color:"#14d4bd",unesco:false,dom19:388042,for19:7907,dom21:86840,for21:204,era:"1499 CE",dynasty:"Vanghalas",builtBy:"Queen Rudabai",bestTime:"Oct–Mar",timings:"6am–6pm",entry:"Free",closed:"None",tags:["Indo-Islamic","Free Entry","Natural Cooling"],desc:"Built in 1499 CE by Queen Rudabai for the public good, this intricately carved five-storey stepwell remains remarkably cool in summer — an ancient air-conditioning system using water evaporation.",highlights:["Five Storeys","Indo-Islamic Carvings","Natural Cooling","Lotus Motifs"]},
+  {id:"modhera",name:"Sun Temple Modhera",circle:"Vadodara",state:"Gujarat",lat:23.5841,lng:72.1303,cat:"temple",icon:"🛕",color:"#00d97e",unesco:false,dom19:208028,for19:3732,dom21:85407,for21:103,era:"1026 CE",dynasty:"Solanki",builtBy:"King Bhima I",bestTime:"Oct–Mar",timings:"7am–6pm",entry:"₹25/₹300",closed:"None",tags:["Sun God","Equinox Alignment","Solanki"],desc:"Built in 1026 CE, this Surya (Sun God) temple is astronomically aligned so that at both equinoxes, the rising sun directly illuminates the innermost shrine. An ancient marvel of solar engineering.",highlights:["Equinox Alignment","Sun Shrine","Torana Gateway","Sabha Mandapa"]},
+  {id:"champaner",name:"Champaner Pavagadh Monuments",circle:"Vadodara",state:"Gujarat",lat:22.4878,lng:73.5368,cat:"palace",icon:"🏛️",color:"#ff7a1a",unesco:true,dom19:59402,for19:1948,dom21:39014,for21:81,era:"15th–16th CE",dynasty:"Gujarat Sultanate",builtBy:"Mahmud Begada",bestTime:"Oct–Mar",timings:"8am–6pm",entry:"₹40/₹600",closed:"None",tags:["UNESCO","World Heritage","Gujarat Sultanate"],desc:"A UNESCO World Heritage Site — an exceptional fortified city built by Sultan Mahmud Begada with an outstanding collection of largely unexcavated archaeological and cultural heritage.",highlights:["Jami Masjid","Pavagadh Hill","Kalika Mata Temple","City Walls"]},
+  {id:"konark",name:"Sun Temple Konark",circle:"Bhubaneswar",state:"Odisha",lat:19.8876,lng:86.0946,cat:"temple",icon:"🛕",color:"#00d97e",unesco:true,dom19:1997427,for19:5294,dom21:530886,for21:142,era:"13th Century CE",dynasty:"Eastern Ganga",builtBy:"King Narasimhadeva I",bestTime:"Oct–Mar",timings:"6am–8pm",entry:"₹40/₹600",closed:"None",tags:["UNESCO","World Heritage","Kalinga","Black Pagoda","Chariot Design"],desc:"A 13th-century marvel of Kalinga architecture designed as the cosmic chariot of the Sun God Surya. Its 24 exquisitely carved stone wheels and 7 horses represent the days of the week and hours of the day. Called the 'Black Pagoda' by sailors.",highlights:["Stone Chariot Wheels","Main Temple","Dance Hall","Nata Mandir"]},
+  {id:"udaigiri_khandagiri",name:"Udaigiri & Khandagiri Caves",circle:"Bhubaneswar",state:"Odisha",lat:20.2530,lng:85.7648,cat:"cave",icon:"🪨",color:"#a855f7",unesco:false,dom19:311115,for19:2489,dom21:73727,for21:57,era:"1st Century BCE",dynasty:"Mahameghavahana",builtBy:"King Kharavela",bestTime:"Oct–Mar",timings:"6am–6pm",entry:"₹15/₹200",closed:"None",tags:["Jain","Rock-cut","Hathigumpha Inscription"],desc:"Twin hills of rock-cut Jain monk caves patronised by King Kharavela in the 1st century BCE. The Hathigumpha (Elephant Cave) inscription of Kharavela is one of India's most important ancient historical documents.",highlights:["Hathigumpha","Ranigumpha","Ganesha Gumpha","Tiger Cave"]},
+  {id:"ajanta",name:"Ajanta Caves",circle:"Aurangabad",state:"Maharashtra",lat:20.5522,lng:75.7033,cat:"cave",icon:"🪨",color:"#a855f7",unesco:true,dom19:273344,for19:15899,dom21:47554,for21:82,era:"2nd BCE–6th CE",dynasty:"Multiple",builtBy:"Buddhist Monks",bestTime:"Nov–Mar",timings:"9am–5:30pm",entry:"₹40/₹600",closed:"Mon",tags:["UNESCO","World Heritage","Buddhist","Fresco","Rock-cut"],desc:"30 rock-cut Buddhist caves containing extraordinary frescoes and sculptures. Abandoned and rediscovered in 1819 — 1,300 years of jungle isolation preserved its masterpiece paintings perfectly.",highlights:["Cave 1 Padmapani","Cave 2 Paintings","Cave 16 Dying Princess","Cave 17 Jatakas","Cave 26 Parinirvana"]},
+  {id:"ellora",name:"Ellora Caves",circle:"Aurangabad",state:"Maharashtra",lat:20.0268,lng:75.1797,cat:"cave",icon:"🪨",color:"#a855f7",unesco:true,dom19:1259261,for19:21426,dom21:163313,for21:159,era:"600–1000 CE",dynasty:"Rashtrakuta",builtBy:"Multiple Dynasties",bestTime:"Nov–Mar",timings:"6am–6pm",entry:"₹40/₹600",closed:"Tue",tags:["UNESCO","World Heritage","Multi-faith","Kailash Temple"],desc:"34 monasteries and temples of Buddhist, Hindu and Jain faiths. The Kailash Temple (Cave 16) — dedicated to Shiva and carved from a single rock top-down — is the world's largest monolithic rock excavation.",highlights:["Kailash Temple Cave 16","Buddhist Caves","Hindu Caves","Jain Caves","Rameshvara Cave"]},
+  {id:"bibi_maqbara",name:"Bibi ka Maqbara",circle:"Aurangabad",state:"Maharashtra",lat:19.9038,lng:75.3192,cat:"tomb",icon:"🕌",color:"#4da6ff",unesco:false,dom19:1111778,for19:9530,dom21:203791,for21:100,era:"1660 CE",dynasty:"Mughal",builtBy:"Azam Shah",bestTime:"Oct–Mar",timings:"Sunrise–Sunset",entry:"₹25/₹300",closed:"None",tags:["Mini Taj","Deccan","Mughal"],desc:"Known as the 'Mini Taj' or 'Taj of the Deccan', this mausoleum's resemblance to the Taj Mahal earned it a famous nickname, though marble was used only for the plinth. Built by Aurangzeb's son for his mother.",highlights:["Main Tomb","Charbagh Garden","Four Minarets","Ornamental Fountain"]},
+  {id:"elephanta",name:"Elephanta Caves",circle:"Mumbai",state:"Maharashtra",lat:18.9633,lng:72.9315,cat:"cave",icon:"🪨",color:"#a855f7",unesco:true,dom19:686862,for19:37891,dom21:82136,for21:281,era:"5th–7th CE",dynasty:"Kalachuri",builtBy:"Unknown",bestTime:"Nov–Apr",timings:"9am–5:30pm",entry:"₹40/₹600",closed:"Mon",tags:["UNESCO","World Heritage","Shiva","Island","Trimurti"],desc:"Cave temples on Elephanta Island in Mumbai Harbour dedicated primarily to Shiva. The main cave contains the awe-inspiring 6-metre Trimurti — representing the three aspects of Shiva: Creator, Preserver, Destroyer.",highlights:["Trimurti","Shiva-Parvati Marriage","Nataraja","Main Mandapa"]},
+  {id:"shaniwar_wada",name:"Shaniwarwada",circle:"Mumbai",state:"Maharashtra",lat:18.5195,lng:73.8553,cat:"fort",icon:"🏰",color:"#f5a623",unesco:false,dom19:1128072,for19:8505,dom21:160547,for21:87,era:"1732 CE",dynasty:"Maratha Peshwa",builtBy:"Peshwa Baji Rao I",bestTime:"Oct–Mar",timings:"8am–6:30pm",entry:"₹5/₹125",closed:"None",tags:["Maratha Peshwa","Pune","Peshwa Seat"],desc:"The seat of the Peshwa rulers of the Maratha Empire from 1730 to 1818. The original seven-storey palace was destroyed by fire in 1828. Famous for its imposing gateways and nightly light and sound show.",highlights:["Delhi Darwaza","Hasti Darwaza","Fountain Garden","Light & Sound Show"]},
+  {id:"red_fort",name:"Red Fort",circle:"Delhi",state:"Delhi",lat:28.6562,lng:77.2410,cat:"fort",icon:"🏰",color:"#f5a623",unesco:true,dom19:2200044,for19:91364,dom21:187380,for21:1438,era:"1639–1648 CE",dynasty:"Mughal",builtBy:"Shah Jahan",bestTime:"Oct–Mar",timings:"9:30am–4:30pm",entry:"₹35/₹500",closed:"Mon",tags:["UNESCO","World Heritage","Independence Day","Mughal"],desc:"The main residence of Mughal Emperors for nearly 200 years. Built by Shah Jahan, its massive red sandstone walls enclose palaces and audience halls. India's Prime Minister addresses the nation from here every Independence Day.",highlights:["Lahori Gate","Diwan-i-Aam","Diwan-i-Khas","Rang Mahal","Moti Masjid"]},
+  {id:"qutub_minar",name:"Qutub Minar",circle:"Delhi",state:"Delhi",lat:28.5244,lng:77.1855,cat:"tomb",icon:"🕌",color:"#4da6ff",unesco:true,dom19:2048146,for19:255318,dom21:476063,for21:2849,era:"1193 CE",dynasty:"Mamluk",builtBy:"Qutb ud-Din Aibak",bestTime:"Oct–Mar",timings:"7am–5pm",entry:"₹35/₹550",closed:"None",tags:["UNESCO","World Heritage","Tallest Brick Minaret","Iron Pillar"],desc:"The world's tallest brick minaret at 73 metres. The complex contains India's first mosque and the mysterious Iron Pillar that has resisted corrosion for 1,600 years despite being open to the elements.",highlights:["Qutub Minar","Iron Pillar","Quwwat-ul-Islam Mosque","Iltutmish Tomb"]},
+  {id:"humayun_tomb",name:"Humayun's Tomb",circle:"Delhi",state:"Delhi",lat:28.5933,lng:77.2507,cat:"tomb",icon:"🕌",color:"#4da6ff",unesco:true,dom19:658318,for19:202288,dom21:243836,for21:2381,era:"1570 CE",dynasty:"Mughal",builtBy:"Haji Begum",bestTime:"Oct–Mar",timings:"Sunrise–Sunset",entry:"₹35/₹550",closed:"None",tags:["UNESCO","World Heritage","First Garden Tomb","Taj Inspiration"],desc:"The first garden-tomb on the Indian subcontinent, which directly inspired the design of the Taj Mahal. Introduces the double-shell dome and charbagh (four-part garden) layout to Mughal architecture.",highlights:["Main Dome","Charbagh Garden","Barber's Tomb","Isa Khan Tomb"]},
+  {id:"purana_qila",name:"Purana Qila",circle:"Delhi",state:"Delhi",lat:28.6103,lng:77.2424,cat:"fort",icon:"🏰",color:"#f5a623",unesco:false,dom19:662300,for19:5493,dom21:200846,for21:936,era:"16th Century",dynasty:"Sur Empire",builtBy:"Sher Shah Suri",bestTime:"Oct–Mar",timings:"7am–5pm",entry:"₹20/₹300",closed:"None",tags:["Sher Shah Suri","Indraprastha","Old Delhi"],desc:"One of Delhi's oldest forts, believed to stand on the ancient site of Indraprastha — the legendary Pandava capital. Built by Sher Shah Suri who temporarily ousted the Mughal emperor Humayun.",highlights:["Sher Mandal","Qila-i-Kuhna Mosque","Humayun's Library","Museum"]},
+  {id:"jantar_mantar",name:"Jantar Mantar Delhi",circle:"Delhi",state:"Delhi",lat:28.6269,lng:77.2167,cat:"palace",icon:"🔭",color:"#ff7a1a",unesco:true,dom19:203197,for19:6516,dom21:76108,for21:230,era:"1724 CE",dynasty:"Rajput",builtBy:"Maharaja Jai Singh II",bestTime:"Oct–Mar",timings:"Sunrise–Sunset",entry:"₹15/₹200",closed:"None",tags:["UNESCO","World Heritage","Observatory","Astronomy"],desc:"Built by Maharaja Jai Singh II in 1724, this astronomical observation site with 13 architectural instruments could measure time, predict eclipses, and track stars' locations with extraordinary precision.",highlights:["Samrat Yantra","Jai Prakash Yantra","Ram Yantra","Misra Yantra"]},
+  {id:"hauzkhas",name:"Hauz Khas Complex",circle:"Delhi",state:"Delhi",lat:28.5494,lng:77.2001,cat:"palace",icon:"🏛️",color:"#ff7a1a",unesco:false,dom19:145544,for19:2625,dom21:39837,for21:148,era:"14th Century",dynasty:"Tughlaq",builtBy:"Alauddin Khalji",bestTime:"Oct–Mar",timings:"Sunrise–Sunset",entry:"Free",closed:"None",tags:["Tughlaq","Medieval Delhi","Madrasa"],desc:"A 14th-century royal complex surrounding a large reservoir, containing a madrasa and several tombs. Extended by Firuz Shah Tughluq. The reservoir once supplied water to the entire city.",highlights:["Royal Madrasa","Tombs","Reservoir Views","Deer Park"]},
+  {id:"charminar",name:"Charminar",circle:"Hyderabad",state:"Telangana",lat:17.3616,lng:78.4747,cat:"tomb",icon:"🕌",color:"#4da6ff",unesco:false,dom19:1151933,for19:7803,dom21:297548,for21:182,era:"1591 CE",dynasty:"Qutb Shahi",builtBy:"Muhammad Quli Qutb Shah",bestTime:"Oct–Mar",timings:"9:30am–5:30pm",entry:"₹25/₹300",closed:"Fri",tags:["Icon of Hyderabad","Qutb Shahi","Four Minarets","Laad Bazaar"],desc:"The symbol of Hyderabad, built in 1591 to mark the end of a deadly plague. The 'Four Minarets' monument stands at the intersection of the original four roads. Its upper storeys house a mosque with panoramic views of the old city.",highlights:["Four Minarets","Upper Mosque","City Views","Laad Bazaar"]},
+  {id:"golconda",name:"Golconda Fort",circle:"Hyderabad",state:"Telangana",lat:17.3833,lng:78.4011,cat:"fort",icon:"🏰",color:"#f5a623",unesco:false,dom19:1630419,for19:20572,dom21:527096,for21:912,era:"16th Century",dynasty:"Qutb Shahi",builtBy:"Qutb Shahi Kings",bestTime:"Oct–Mar",timings:"8am–5:30pm",entry:"₹30/₹500",closed:"None",tags:["Diamond Fort","Acoustic System","Koh-i-Noor","Qutb Shahi"],desc:"Once the most powerful fortress of medieval Deccan and the world's diamond trading centre (the Koh-i-Noor originated here). Famous for its incredible acoustic system — a handclap at the entrance echoes atop the 120-metre fort 1km away.",highlights:["Acoustic Clapping System","Bala Hisar Palace","Fateh Darwaza","Seven Gates"]},
+  {id:"fort_aguada",name:"Fort Aguada",circle:"Goa",state:"Goa",lat:15.5021,lng:73.7731,cat:"fort",icon:"🏰",color:"#f5a623",unesco:false,dom19:837898,for19:8104,dom21:379726,for21:340,era:"1612 CE",dynasty:"Portuguese",builtBy:"Portuguese Empire",bestTime:"Nov–Mar",timings:"9:30am–6pm",entry:"Free",closed:"None",tags:["Portuguese","Coastal","Oldest Lighthouse","Arabian Sea"],desc:"Built by the Portuguese in 1612 to guard against the Dutch and Marathas. Named 'water fort' for its natural freshwater springs that supplied the Portuguese fleet. Contains the oldest surviving lighthouse on the Indian subcontinent.",highlights:["Lighthouse 1612","Ramparts","Sinquerim Beach Views","Barrel-vaulted Cistern"]},
+  {id:"chittorgarh",name:"Chittorgarh Fort",circle:"Jodhpur",state:"Rajasthan",lat:24.8789,lng:74.6452,cat:"fort",icon:"🏰",color:"#f5a623",unesco:true,dom19:565133,for19:15188,dom21:223328,for21:206,era:"7th Century CE",dynasty:"Mewar Rajput",builtBy:"Bappa Rawal",bestTime:"Oct–Mar",timings:"7am–6pm",entry:"₹40/₹600",closed:"None",tags:["UNESCO","World Heritage","Largest Fort India","Mewar","Jauhar"],desc:"The largest fort in India and a UNESCO World Heritage Site. Chittorgarh endured three legendary sieges by Mughal emperors. Three acts of Jauhar (mass self-immolation by Rajput women) took place here — a monument to Rajput valor.",highlights:["Vijay Stambha","Kirti Stambha","Rani Padmini Palace","Meera Temple"]},
+  {id:"kumbhalgarh",name:"Kumbhalgarh Fort",circle:"Jodhpur",state:"Rajasthan",lat:25.1458,lng:73.5870,cat:"fort",icon:"🏰",color:"#f5a623",unesco:true,dom19:495276,for19:11208,dom21:203050,for21:208,era:"15th Century",dynasty:"Mewar Rajput",builtBy:"Rana Kumbha",bestTime:"Oct–Mar",timings:"9am–6pm",entry:"₹40/₹600",closed:"None",tags:["UNESCO","World Heritage","36km Wall","Maharana Pratap"],desc:"A UNESCO World Heritage Site with walls extending 36 km — the world's second-longest continuous wall after the Great Wall of China. Birthplace of Maharana Pratap and a refuge for the Mewar royal family during invasions.",highlights:["36km Wall","Badal Mahal","Vedi Temple","360° Views"]},
+  {id:"bhangarh",name:"Bhangarh Fort",circle:"Jaipur",state:"Rajasthan",lat:27.0953,lng:76.2875,cat:"fort",icon:"🏰",color:"#f5a623",unesco:false,dom19:190833,for19:1893,dom21:53946,for21:85,era:"17th Century",dynasty:"Kachwaha Rajput",builtBy:"Bhagwant Das",bestTime:"Oct–Mar",timings:"6am–6pm",entry:"₹25/₹100",closed:"None",tags:["Most Haunted","Abandoned City","Rajput","Alwar"],desc:"Founded in 1631 and now India's most famously haunted location. The ASI prohibits entry after sunset. Once a thriving city mysteriously abandoned, its remarkably intact ruins include temples, markets, and palaces.",highlights:["Main Fort","Gopinath Temple","Mangla Devi Temple","Market Street"]},
+  {id:"abhaneri",name:"Chand Baori Abhaneri",circle:"Jaipur",state:"Rajasthan",lat:27.0044,lng:76.6033,cat:"steps",icon:"🌊",color:"#14d4bd",unesco:false,dom19:66821,for19:85732,dom21:44284,for21:115,era:"9th Century CE",dynasty:"Nikumbha Rajput",builtBy:"Raja Chanda",bestTime:"Oct–Mar",timings:"8am–6pm",entry:"Free",closed:"None",tags:["Chand Baori","3500 Steps","13 Storeys","Dark Knight Rises"],desc:"One of the largest and most beautiful stepwells in India, descending 20 metres with 3,500 narrow steps over 13 storeys in perfect symmetry. Appeared in Christopher Nolan's The Dark Knight Rises.",highlights:["3500 Steps","13 Storeys","Perfect Symmetry","Harshat Mata Temple"]},
+  {id:"ahom_palace",name:"Ahom Raja's Palace",circle:"Guwahati",state:"Assam",lat:26.5845,lng:94.1752,cat:"palace",icon:"🏛️",color:"#ff7a1a",unesco:false,dom19:44700,for19:175,dom21:25443,for21:69,era:"13th–19th CE",dynasty:"Ahom Kingdom",builtBy:"Ahom Kings",bestTime:"Nov–Mar",timings:"9am–5pm",entry:"₹15/₹100",closed:"None",tags:["Ahom Kingdom","600 Years","Never Conquered","Northeast India"],desc:"The Ahom Kingdom ruled Assam for 600 years — longer than any other dynasty in South Asia — and repelled 17 Mughal invasions. Their palace complex at Sibasagar includes Kareng Ghar, Rang Ghar and Talatal Ghar.",highlights:["Kareng Ghar","Rang Ghar","Talatal Ghar","Ahom Museum"]},
+  {id:"nalanda",name:"Excavated Remains Nalanda",circle:"Patna",state:"Bihar",lat:25.1354,lng:85.4438,cat:"cave",icon:"🪨",color:"#a855f7",unesco:true,dom19:437506,for19:26903,dom21:105748,for21:105816,era:"5th–12th CE",dynasty:"Gupta/Pala",builtBy:"Gupta Kings",bestTime:"Oct–Mar",timings:"6am–6pm",entry:"₹40/₹600",closed:"None",tags:["UNESCO","World Heritage","Ancient University","10000 Students","Xuanzang"],desc:"The greatest centre of learning in the ancient world — a residential university accommodating 10,000 students and 2,000 teachers at its peak. Scholars came from China, Tibet, Korea and Southeast Asia. Destroyed by Bakhtiyar Khilji in 1193.",highlights:["Stupa Site 3","Monastery 1","Nalanda Museum","Xuanzang Memorial"]},
+  {id:"sher_shah_tomb",name:"Sher Shah's Tomb",circle:"Patna",state:"Bihar",lat:25.0367,lng:84.0166,cat:"tomb",icon:"🕌",color:"#4da6ff",unesco:false,dom19:208177,for19:153,dom21:95051,for21:95133,era:"1545 CE",dynasty:"Sur Empire",builtBy:"Islam Shah Suri",bestTime:"Oct–Mar",timings:"6am–6pm",entry:"₹25/₹300",closed:"None",tags:["Sher Shah Suri","Sur Empire","Grand Trunk Road","Island Tomb"],desc:"The mausoleum of Sher Shah Suri — who built the Grand Trunk Road and ousted Humayun from Delhi. Standing on an island in a lake, this massive structure is considered the finest example of Pathan architecture in India.",highlights:["Main Dome","Island Setting","Octagonal Structure","Reflecting Lake"]},
+  {id:"fort_aguada_goa",name:"Upper Fort Aguada",circle:"Goa",state:"Goa",lat:15.5021,lng:73.7731,cat:"fort",icon:"🏰",color:"#f5a623",unesco:false,dom19:837898,for19:8104,dom21:379726,for21:340,era:"1612 CE",dynasty:"Portuguese",builtBy:"Portuguese",bestTime:"Nov–Mar",timings:"9:30am–6pm",entry:"Free",closed:"None",tags:["Portuguese","Goa","Coastal Defense"],desc:"The upper fort of Aguada on Sinquerim Beach offering spectacular views of the Arabian Sea and Mandovi River estuary. Part of Portugal's elaborate coastal defense system in Goa.",highlights:["Lighthouse","Sinquerim Beach","Sea Views","Old Jail"]},
+  {id:"kangra_fort",name:"Kangra Fort",circle:"Shimla",state:"Himachal Pradesh",lat:32.0937,lng:76.2680,cat:"fort",icon:"🏰",color:"#f5a623",unesco:false,dom19:91306,for19:1758,dom21:100454,for21:252,era:"4th Century BCE",dynasty:"Katoch Rajput",builtBy:"Katoch Kings",bestTime:"Mar–Jun",timings:"9am–6pm",entry:"₹25/₹200",closed:"Tue",tags:["Oldest Fort India","Himalayan","Katoch Dynasty","Alexander's Historians"],desc:"One of the oldest forts in India and the largest in the Himalayas. Dating to around the 4th century BCE, Kangra Fort sits dramatically at the confluence of the Banganga and Manjhi rivers. Mentioned by Alexander the Great's historians.",highlights:["Main Gate","Museum","Ambika Devi Temple","Lakshmi Narayan Temple"]},
+  {id:"undavalli",name:"Undavalli Caves",circle:"Amaravati",state:"Andhra Pradesh",lat:16.5063,lng:80.6184,cat:"cave",icon:"🪨",color:"#a855f7",unesco:false,dom19:109307,for19:494,dom21:52924,for21:89,era:"4th–5th CE",dynasty:"Vishnukundina",builtBy:"Vishnukundina Kings",bestTime:"Oct–Mar",timings:"9am–5:30pm",entry:"₹15/₹200",closed:"None",tags:["Rock-cut","Reclining Vishnu","Krishna River","Gupta"],desc:"Rock-cut cave temples on the Krishna River near Vijayawada. The main cave is a four-storey structure with the largest reclining Vishnu (Anantasayana) in India — 8 metres long, carved from a single granite block.",highlights:["Reclining Vishnu","Four-storey Cave","Krishna River Views","Jain Caves"]},
+  {id:"deeg_bhawan",name:"Deeg Bhawan",circle:"Jaipur",state:"Rajasthan",lat:27.4703,lng:77.3363,cat:"palace",icon:"🏛️",color:"#ff7a1a",unesco:false,dom19:28510,for19:1067,dom21:12772,for21:30,era:"18th Century",dynasty:"Jat Bharatpur",builtBy:"Suraj Mal",bestTime:"Oct–Mar",timings:"8am–5:30pm",entry:"₹25/₹200",closed:"None",tags:["Jat Architecture","Monsoon Palace","Water Architecture","Bharatpur"],desc:"The summer palace of the Jat rulers of Bharatpur, famous for its extraordinary monsoon chambers that simulate rainfall using thousands of jets of water. Maharaja Suraj Mal built this complex after his victories over the Mughals.",highlights:["Gopal Bhawan","Nand Bhawan","Sawan-Bhadon Pavilions","Lotus Fountain"]},
+];
+
+// ════════════════════════════════════════════════════
+//  CONSTANTS
+// ════════════════════════════════════════════════════
+const CAT_COLORS  = {fort:"#f5a623",temple:"#00d97e",cave:"#a855f7",tomb:"#4da6ff",palace:"#ff7a1a",steps:"#14d4bd"};
+const CAT_ICONS   = {fort:"🏰",temple:"🛕",cave:"🪨",tomb:"🕌",palace:"🏛️",steps:"🌊"};
+const CAT_LABELS  = {fort:"Fort",temple:"Temple",cave:"Cave/Stupa",tomb:"Tomb/Mosque",palace:"Palace",steps:"Stepwell"};
+const MAX_DOM     = Math.max(...MONS.map(m=>m.dom19));
+
+// ════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════
+let MAP, layers=[], heatLayers=[], routeLayer=null;
+let selMon=null, mode='explore', heatOn=false, unescoOnly=false;
+let catFilter='all', circleFilter=null;
+let routeFrom=null, routeTo=null;
+let curLPTab='overview';
+
+// ════════════════════════════════════════════════════
+//  MAP INIT
+// ════════════════════════════════════════════════════
+function initMap(){
+  MAP = L.map('map',{center:[20.5937,78.9629],zoom:5,zoomControl:false,maxZoom:18,minZoom:4,attributionControl:false});
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19}).addTo(MAP);
+  L.control.attribution({prefix:'© CartoDB © OSM | Source: Ministry of Tourism, India'}).addTo(MAP);
+  MAP.on('zoomend',updateScale);
+  MAP.on('click',onMapClick);
+  updateScale();
+  buildMarkers();
+  buildUI();
+  updateCounts();
+  setTimeout(()=>document.getElementById('loader').classList.add('out'),1800);
+}
+
+// ════════════════════════════════════════════════════
+//  MARKERS
+// ════════════════════════════════════════════════════
+function makeIcon(m){
+  const col = CAT_COLORS[m.cat]||'#aaa';
+  const lbl = m.name.length>20 ? m.name.substring(0,18)+'…' : m.name;
+  return L.divIcon({
+    html:`<div class="pw">
+      <div class="pl">${lbl}</div>
+      <div class="pb" style="background:${col}28;border-color:${col}"><div class="pb-in">${m.icon}</div></div>
+      <div class="ps"></div>
+    </div>`,
+    className:'cm',iconSize:[32,42],iconAnchor:[16,42],popupAnchor:[0,-44]
+  });
+}
+
+function buildMarkers(){
+  layers.forEach(l=>MAP.removeLayer(l));
+  heatLayers.forEach(l=>MAP.removeLayer(l));
+  layers=[];heatLayers=[];
+  const filtered = getFiltered();
+  filtered.forEach(m=>{
+    const mk = L.marker([m.lat,m.lng],{icon:makeIcon(m)}).addTo(MAP);
+    mk.on('click',()=>selectMon(m));
+    mk.bindPopup(buildPopup(m),{maxWidth:240,closeButton:true,autoPan:true});
+    mk.on('mouseover',function(){if(selMon?.id!==m.id)this.openPopup()});
+    mk.on('mouseout',function(){if(selMon?.id!==m.id)this.closePopup()});
+    layers.push(mk);
+    if(heatOn){
+      const r=Math.sqrt(m.dom19/MAX_DOM)*40000;
+      const col=m.dom19>1500000?'#ff4b6e':m.dom19>500000?'#f5a623':'#00d97e';
+      const hl=L.circle([m.lat,m.lng],{radius:r,color:col,fillColor:col,fillOpacity:.18,weight:.8,opacity:.5}).addTo(MAP);
+      heatLayers.push(hl);
+    }
+  });
+}
+
+function getFiltered(){
+  let r=MONS;
+  if(catFilter!=='all') r=r.filter(m=>m.cat===catFilter);
+  if(circleFilter) r=r.filter(m=>m.circle===circleFilter);
+  if(unescoOnly) r=r.filter(m=>m.unesco);
+  return r;
+}
+
+function buildPopup(m){
+  const el=document.createElement('div');
+  const pct=Math.round(m.dom19/MAX_DOM*100);
+  el.innerHTML=`<div class="pop">
+    <div class="pop-name">${m.icon} ${m.name}</div>
+    <div class="pop-loc">📍 ${m.circle} · ${m.state}</div>
+    <div class="pop-stats">
+      <div class="ps-c"><div class="ps-v" style="color:#4da6ff">${fmtN(m.dom19)}</div><div class="ps-l">Dom 2019</div></div>
+      <div class="ps-c"><div class="ps-v" style="color:#f5a623">${fmtN(m.for19)}</div><div class="ps-l">For 2019</div></div>
+      <div class="ps-c"><div class="ps-v" style="color:#00d97e">${fmtN(m.dom21)}</div><div class="ps-l">Dom 2021</div></div>
+      <div class="ps-c"><div class="ps-v" style="color:#a855f7">${fmtN(m.for21)}</div><div class="ps-l">For 2021</div></div>
+    </div>
+    <div class="pop-tags">${(m.tags||[]).slice(0,3).map(t=>`<span class="pop-tag">${t}</span>`).join('')}</div>
+    <button class="pop-btn" onclick="selectMonById('${m.id}')">View Full Details →</button>
+  </div>`;
+  return el;
+}
+
+// ════════════════════════════════════════════════════
+//  SELECTION
+// ════════════════════════════════════════════════════
+function selectMon(m){
+  selMon=m;
+  MAP.setView([m.lat,m.lng],12,{animate:true,duration:.8});
+  showRP(m);
+}
+function selectMonById(id){
+  const m=MONS.find(x=>x.id===id);
+  if(m)selectMon(m);
+}
+
+function showRP(m){
+  const col=CAT_COLORS[m.cat]||'#aaa';
+  const badge=document.getElementById('rpBadge');
+  badge.textContent=`${m.icon} ${CAT_LABELS[m.cat]||m.cat}`;
+  badge.style.cssText=`background:${col}18;color:${col};border:1px solid ${col}30;display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:100px;font-size:9px;font-weight:700;letter-spacing:.8px;margin-bottom:7px`;
+  if(m.unesco) badge.textContent=`⭐ UNESCO · ${m.icon} ${CAT_LABELS[m.cat]||m.cat}`;
+
+  document.getElementById('rpName').textContent=m.name;
+  document.getElementById('rpMeta').innerHTML=`<span>📍 ${m.circle}, ${m.state}</span><span>🏛️ ${m.dynasty}</span><span>📅 ${m.era}</span>`;
+
+  const pop=Math.round(m.dom19/MAX_DOM*100);
+  document.getElementById('rpPop').style.width=pop+'%';
+  document.getElementById('rpPopPct').textContent=pop+'%';
+
+  const gD=((m.dom21-m.dom19)/m.dom19*100).toFixed(1);
+  const gF=m.for19>0?((m.for21-m.for19)/m.for19*100).toFixed(1):'N/A';
+  const tD=parseFloat(gD)>0?`<span style="color:#00d97e">▲${gD}%</span>`:`<span style="color:#ff4b6e">▼${Math.abs(gD)}%</span>`;
+  const tF=gF!=='N/A'?(parseFloat(gF)>0?`<span style="color:#00d97e">▲${gF}%</span>`:`<span style="color:#ff4b6e">▼${Math.abs(gF)}%</span>`):'N/A';
+  document.getElementById('rpMetrics').innerHTML=`
+    <div class="met-c"><div class="met-v" style="color:#4da6ff">${fmtN(m.dom19)}</div><div class="met-l">Domestic 2019-20</div><div class="met-t">${tD}</div></div>
+    <div class="met-c"><div class="met-v" style="color:#f5a623">${fmtN(m.for19)}</div><div class="met-l">Foreign 2019-20</div><div class="met-t">${tF}</div></div>
+    <div class="met-c"><div class="met-v" style="color:#00d97e">${fmtN(m.dom21)}</div><div class="met-l">Domestic 2020-21</div></div>
+    <div class="met-c"><div class="met-v" style="color:#a855f7">${fmtN(m.for21)}</div><div class="met-l">Foreign 2020-21</div></div>`;
+
+  document.getElementById('rpDesc').textContent=m.desc;
+  document.getElementById('rpTags').innerHTML=(m.tags||[]).map(t=>`<span class="rtag${m.unesco&&t==='UNESCO'?' gold':''}">${t}</span>`).join('');
+  document.getElementById('rpInfo').innerHTML=[
+    m.bestTime?`<span class="ipill">🌤️ ${m.bestTime}</span>`:'',
+    m.entry?`<span class="ipill">🎟️ ${m.entry}</span>`:'',
+    m.timings?`<span class="ipill">🕐 ${m.timings}</span>`:'',
+    m.closed&&m.closed!=='None'?`<span class="ipill">🚫 Closed ${m.closed}</span>`:''
+  ].join('');
+
+  // Nearby
+  const near=MONS.filter(x=>x.id!==m.id).map(x=>({...x,d:haversine(m.lat,m.lng,x.lat,x.lng)})).sort((a,b)=>a.d-b.d).slice(0,4);
+  document.getElementById('rpNearby').innerHTML=near.map(n=>`
+    <div class="nb-item" onclick="selectMonById('${n.id}')">
+      <div class="nb-ico">${n.icon}</div>
+      <div class="nb-name">${n.name}</div>
+      <div class="nb-dist">${n.d<1?'<1 km':Math.round(n.d)+' km'}</div>
+    </div>`).join('');
+
+  document.getElementById('rp').classList.add('open');
+}
+function closeRP(){document.getElementById('rp').classList.remove('open');selMon=null;}
+
+function rpRoute(){
+  if(!selMon)return;
+  if(!routeFrom){routeFrom=selMon;showToast('🚗 Start: '+routeFrom.name+' — click another monument\'s "Route Here"');setMode('route')}
+  else{routeTo=selMon;drawRoute();}
+}
+function rpShare(){
+  if(!selMon)return;
+  const u=`https://maps.google.com/maps?q=${selMon.lat},${selMon.lng}&z=15`;
+  navigator.clipboard?navigator.clipboard.writeText(u).then(()=>showToast('📋 Google Maps link copied!')):showToast('📍 '+selMon.name+' @ '+selMon.lat.toFixed(4)+','+selMon.lng.toFixed(4));
+}
+function rpStreetView(){
+  if(!selMon)return;
+  window.open(`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${selMon.lat},${selMon.lng}`,'_blank');
+}
+
+// ════════════════════════════════════════════════════
+//  ROUTE
+// ════════════════════════════════════════════════════
+function drawRoute(){
+  if(!routeFrom||!routeTo)return;
+  if(routeLayer){MAP.removeLayer(routeLayer);routeLayer=null;}
+  routeLayer=L.polyline([[routeFrom.lat,routeFrom.lng],[routeTo.lat,routeTo.lng]],{color:'#00d97e',weight:4,opacity:.9,dashArray:'10,6'}).addTo(MAP);
+  MAP.fitBounds(routeLayer.getBounds(),{padding:[60,60],animate:true});
+  const d=haversine(routeFrom.lat,routeFrom.lng,routeTo.lat,routeTo.lng);
+  const km=Math.round(d);const h=Math.floor(km/60);const min=Math.round((km/60-h)*60);
+  document.getElementById('rbDist').textContent=km+' km';
+  document.getElementById('rbTime').textContent=(h>0?h+'h ':'')+min+'m';
+  document.getElementById('routeBar').classList.add('show');
+  showToast(`🚗 ${routeFrom.name} → ${routeTo.name} · ${km} km`,'gold');
+}
+function clearRoute(){
+  if(routeLayer)MAP.removeLayer(routeLayer);
+  routeLayer=null;routeFrom=null;routeTo=null;
+  document.getElementById('routeBar').classList.remove('show');
+  showToast('Route cleared');
+}
+
+// ════════════════════════════════════════════════════
+//  FILTERS & MODES
+// ════════════════════════════════════════════════════
+function setMode(m){
+  mode=m;
+  document.getElementById('btnExplore').classList.toggle('on',m==='explore');
+  document.getElementById('btnRoute').classList.toggle('on',m==='route');
+  if(m==='route') showToast('🚗 Route mode: click "Route Here" on two monuments');
+  else{clearRoute();showToast('🧭 Explore mode');}
+}
+function toggleHeat(){
+  heatOn=!heatOn;
+  document.getElementById('btnHeat').classList.toggle('on',heatOn);
+  buildMarkers();
+  showToast(heatOn?'🔥 Heatmap ON — circle size = 2019-20 visitor volume':'Heatmap off');
+}
+function toggleUNESCO(){
+  unescoOnly=!unescoOnly;
+  document.getElementById('btnUNESCO').classList.toggle('on',unescoOnly);
+  buildMarkers();updateCounts();
+  const cnt=MONS.filter(m=>m.unesco).length;
+  showToast(unescoOnly?`⭐ Showing ${cnt} UNESCO World Heritage Sites`:'Showing all sites');
+}
+function filterCat(cat,btn){
+  catFilter=cat;
+  document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+  btn.classList.add('on');
+  buildMarkers();
+  const n=cat==='all'?getFiltered().length:getFiltered().length;
+  showToast(`Showing ${n} ${cat==='all'?'heritage sites':CAT_LABELS[cat]||cat+'s'}`);
+}
+function updateCounts(){
+  const cats=['all','fort','temple','cave','tomb','palace','steps'];
+  cats.forEach(c=>{
+    const el=document.getElementById('cnt-'+c);if(!el)return;
+    if(c==='all') el.textContent=MONS.length;
+    else el.textContent=MONS.filter(m=>m.cat===c).length;
+  });
+}
+
+// ════════════════════════════════════════════════════
+//  LEFT PANEL UI
+// ════════════════════════════════════════════════════
+function buildUI(){
+  // Stats
+  const totD=MONS.reduce((s,m)=>s+m.dom19,0),totF=MONS.reduce((s,m)=>s+m.for19,0);
+  const circles=[...new Set(MONS.map(m=>m.circle))];
+  const states=[...new Set(MONS.map(m=>m.state))];
+  document.getElementById('st-sites').textContent=MONS.length;
+  document.getElementById('st-unesco').textContent=MONS.filter(m=>m.unesco).length;
+  document.getElementById('st-dom').textContent=fmtN(totD);
+  document.getElementById('st-for').textContent=fmtN(totF);
+  document.getElementById('st-circles').textContent=circles.length;
+  document.getElementById('st-states').textContent=states.length;
+
+  // Category breakdown
+  const cats={};MONS.forEach(m=>cats[m.cat]=(cats[m.cat]||0)+1);
+  document.getElementById('catBreakdown').innerHTML=Object.entries(cats).map(([c,n])=>`
+    <div class="ci-item" onclick="filterCat('${c}',this);lpTab('overview',this)" style="pointer-events:auto">
+      <div class="ci-dot" style="background:${CAT_COLORS[c]}"></div>
+      <div class="ci-name">${CAT_ICONS[c]} ${CAT_LABELS[c]}</div>
+      <span class="ci-cnt">${n}</span>
+    </div>`).join('');
+
+  // Circles
+  const cData={};
+  MONS.forEach(m=>{if(!cData[m.circle])cData[m.circle]={n:0,d:0,state:m.state};cData[m.circle].n++;cData[m.circle].d+=m.dom19;});
+  const sorted=Object.entries(cData).sort((a,b)=>b[1].d-a[1].d);
+  document.getElementById('circleList').innerHTML=`<div class="ci-item on" onclick="filterCircle(null,this)"><div class="ci-dot" style="background:var(--acc)"></div><div class="ci-name">All Circles</div><span class="ci-cnt">${MONS.length}</span></div>`+
+    sorted.map(([c,d])=>`<div class="ci-item" onclick="filterCircle('${c}',this)">
+      <div class="ci-dot" style="background:${CAT_COLORS[Object.entries(cats).sort((a,b)=>b[1]-a[1])[0][0]]}"></div>
+      <div class="ci-name">${c}</div>
+      <span class="ci-cnt">${d.n}</span>
+      <span class="ci-vis">${fmtN(d.d)}</span>
+    </div>`).join('');
+
+  // Top list
+  const top=MONS.slice().sort((a,b)=>b.dom19-a.dom19).slice(0,15);
+  const maxV=top[0].dom19;
+  document.getElementById('topList').innerHTML=top.map((m,i)=>`
+    <div class="top-item" onclick="selectMonById('${m.id}')">
+      <div class="top-rank ${i===0?'r1':i===1?'r2':i===2?'r3':''}">${i+1}</div>
+      <div class="top-icon">${m.icon}</div>
+      <div class="top-info">
+        <div class="top-name">${m.name}</div>
+        <div class="top-vis">${fmtN(m.dom19)} visitors</div>
+        <div class="top-bar"><div class="top-fill" style="width:${Math.round(m.dom19/maxV*100)}%"></div></div>
+      </div>
+    </div>`).join('');
+
+  // COVID comparison
+  const worst=MONS.slice().sort((a,b)=>(a.dom21/a.dom19)-(b.dom21/b.dom19)).slice(0,8);
+  document.getElementById('covidList').innerHTML=worst.map(m=>{
+    const pD=Math.round(m.dom21/m.dom19*100);const pF=m.for19>0?Math.round(m.for21/m.for19*100):0;
+    return `<div class="cv-item">
+      <div class="cv-name">${m.icon} ${m.name}</div>
+      <div class="cv-bars">
+        <div class="cv-bar-row"><div class="cv-lbl">Dom</div><div class="cv-track"><div class="cv-fill" style="width:${pD}%;background:#4da6ff"></div></div><div class="cv-val">${pD}%</div></div>
+        <div class="cv-bar-row"><div class="cv-lbl">For</div><div class="cv-track"><div class="cv-fill" style="width:${pF}%;background:#f5a623"></div></div><div class="cv-val">${pF}%</div></div>
+      </div>
+    </div>`;}).join('');
+}
+
+function lpTab(tab,el){
+  curLPTab=tab;
+  document.querySelectorAll('.lp-tab').forEach(t=>t.classList.remove('on'));
+  // find the correct tab header
+  document.querySelectorAll('.lp-tab').forEach(t=>{if(t.getAttribute('onclick')?.includes("'"+tab+"'"))t.classList.add('on')});
+  ['overview','circles','top','covid'].forEach(t=>{
+    const el2=document.getElementById('tab-'+t);
+    if(el2)el2.style.display=t===tab?'block':'none';
+  });
+}
+
+function filterCircle(circle,el){
+  circleFilter=circle;
+  document.querySelectorAll('#circleList .ci-item').forEach(i=>i.classList.remove('on'));
+  el.classList.add('on');
+  buildMarkers();
+  if(circle){
+    const first=MONS.find(m=>m.circle===circle);
+    if(first) MAP.setView([first.lat,first.lng],9,{animate:true});
+    showToast(`📍 ${MONS.filter(m=>m.circle===circle).length} sites in ${circle} Circle`);
+  } else {fitIndia();showToast('Showing all '+MONS.length+' sites');}
+}
+
+// ════════════════════════════════════════════════════
+//  SEARCH
+// ════════════════════════════════════════════════════
+const searchInp=document.getElementById('searchInp');
+const searchDrop=document.getElementById('searchDrop');
+searchInp.addEventListener('input',function(){
+  const q=this.value.trim().toLowerCase();
+  if(q.length<2){searchDrop.classList.remove('show');return;}
+  const res=MONS.filter(m=>
+    m.name.toLowerCase().includes(q)||m.state.toLowerCase().includes(q)||
+    m.circle.toLowerCase().includes(q)||m.dynasty.toLowerCase().includes(q)||
+    (m.tags||[]).some(t=>t.toLowerCase().includes(q))
+  ).slice(0,10);
+  if(!res.length){searchDrop.classList.remove('show');return;}
+  searchDrop.innerHTML=res.map(m=>`
+    <div class="sd-item" onclick="selectMonById('${m.id}');closeSearch()">
+      <div class="sd-icon">${m.icon}</div>
+      <div><div class="sd-name">${m.name}</div><div class="sd-loc">${m.circle} · ${m.state} · ${m.era}</div><div class="sd-vis">${fmtN(m.dom19)} domestic visitors</div></div>
+    </div>`).join('');
+  searchDrop.classList.add('show');
+});
+searchInp.addEventListener('keydown',e=>{if(e.key==='Escape')closeSearch();});
+document.addEventListener('click',e=>{if(!e.target.closest('.search-box'))closeSearch();});
+function closeSearch(){searchDrop.classList.remove('show');searchInp.value='';}
+
+// ════════════════════════════════════════════════════
+//  MAP ACTIONS
+// ════════════════════════════════════════════════════
+function fitIndia(){MAP.setView([20.5937,78.9629],5,{animate:true,duration:.8});}
+function locateMe(){
+  if(!navigator.geolocation){showToast('Geolocation not supported','err');return;}
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const{latitude:lat,longitude:lng}=pos.coords;
+    MAP.setView([lat,lng],10,{animate:true});
+    L.circleMarker([lat,lng],{radius:10,color:'#4da6ff',fillColor:'#4da6ff',fillOpacity:.4,weight:2}).addTo(MAP);
+    const near=MONS.reduce((a,b)=>haversine(lat,lng,a.lat,a.lng)<haversine(lat,lng,b.lat,b.lng)?a:b);
+    showToast(`📍 Located! Nearest: ${near.name} (${Math.round(haversine(lat,lng,near.lat,near.lng))} km)`);
+  },()=>showToast('Location permission denied','err'));
+}
+function randomSite(){
+  const m=MONS[Math.floor(Math.random()*MONS.length)];
+  selectMon(m);showToast('🎲 '+m.name);
+}
+function showNearMe(){
+  if(!navigator.geolocation){showToast('Geolocation not supported','err');return;}
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const{latitude:lat,longitude:lng}=pos.coords;
+    const sorted=MONS.map(m=>({...m,d:haversine(lat,lng,m.lat,m.lng)})).sort((a,b)=>a.d-b.d).slice(0,5);
+    MAP.setView([lat,lng],7,{animate:true});
+    showToast(`📍 Top 5 nearest: ${sorted.map(m=>m.name).join(', ')}`);
+  },()=>showToast('Location denied','err'));
+}
+function onMapClick(e){
+  if(mode==='route'&&!routeFrom) showToast('Click "Route Here" in a monument\'s detail panel');
+}
+function updateScale(){
+  const z=MAP.getZoom();
+  const sc={4:'~800km',5:'~400km',6:'~200km',7:'~100km',8:'~50km',9:'~25km',10:'~10km',11:'~5km',12:'~2km',13:'~1km'};
+  document.getElementById('scaleBar').textContent='Scale: '+(sc[z]||'<1km');
+}
+
+// ════════════════════════════════════════════════════
+//  TOAST
+// ════════════════════════════════════════════════════
+let toastT;
+function showToast(msg,type=''){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.className='toast show'+(type?' '+type:'');
+  clearTimeout(toastT);toastT=setTimeout(()=>t.className='toast',3500);
+}
+
+// ════════════════════════════════════════════════════
+//  MOBILE MENU
+// ════════════════════════════════════════════════════
+let mobOpen=false;
+function toggleMobMenu(){
+  mobOpen=!mobOpen;
+  if(mobOpen){
+    const div=document.createElement('div');
+    div.id='mobMenu';
+    div.style.cssText='position:fixed;top:58px;left:0;right:0;background:rgba(8,13,10,.99);border-bottom:1px solid var(--brd);padding:12px;z-index:490;display:flex;flex-direction:column;gap:8px';
+    div.innerHTML=`<button class="nab" onclick="setMode('explore');closeMob()" style="justify-content:flex-start">🧭 Explore Mode</button>
+      <button class="nab" onclick="setMode('route');closeMob()" style="justify-content:flex-start">🚗 Route Mode</button>
+      <button class="nab" onclick="toggleHeat();closeMob()" style="justify-content:flex-start">🔥 Toggle Heatmap</button>
+      <button class="nab" onclick="toggleUNESCO();closeMob()" style="justify-content:flex-start">⭐ UNESCO Only</button>
+      <button class="nab" onclick="locateMe();closeMob()" style="justify-content:flex-start">📍 My Location</button>
+      <button class="nab" onclick="randomSite();closeMob()" style="justify-content:flex-start">🎲 Random Site</button>`;
+    document.body.appendChild(div);
+  } else closeMob();
+}
+function closeMob(){mobOpen=false;const m=document.getElementById('mobMenu');if(m)m.remove();}
+
+// ════════════════════════════════════════════════════
+//  UTILITY
+// ════════════════════════════════════════════════════
+function fmtN(n){if(!n)return'0';if(n>=1e6)return(n/1e6).toFixed(1)+'M';if(n>=1000)return(n/1000).toFixed(1)+'K';return n.toString();}
+function haversine(la1,ln1,la2,ln2){const R=6371,dl=Math.PI/180;const a=Math.sin((la2-la1)*dl/2)**2+Math.cos(la1*dl)*Math.cos(la2*dl)*Math.sin((ln2-ln1)*dl/2)**2;return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
+
+// ════════════════════════════════════════════════════
+//  START
+// ════════════════════════════════════════════════════
+window.addEventListener('load',initMap);
+</script>
+</body>
+</html>
